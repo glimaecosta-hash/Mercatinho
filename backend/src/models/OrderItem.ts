@@ -12,11 +12,11 @@ interface OrderItemAttributes {
 type OrderItemCreationAttributes = Optional<OrderItemAttributes, 'id'>;
 
 export class OrderItem extends Model<OrderItemAttributes, OrderItemCreationAttributes> implements OrderItemAttributes {
-  public id!: number;
-  public orderId!: number;
-  public productId!: number;
-  public quantity!: number;
-  public unitPriceInCents!: number;
+  declare id: number;
+  declare orderId: number;
+  declare productId: number;
+  declare quantity: number;
+  declare unitPriceInCents: number;
 }
 
 OrderItem.init(

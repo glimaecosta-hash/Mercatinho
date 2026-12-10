@@ -11,10 +11,10 @@ interface ProductAttributes {
 type ProductCreationAttributes = Optional<ProductAttributes, 'id'>;
 
 export class Product extends Model<ProductAttributes, ProductCreationAttributes> implements ProductAttributes {
-  public id!: number;
-  public name!: string;
-  public priceInCents!: number;
-  public stock!: number;
+  declare id: number;
+  declare name: string;
+  declare priceInCents: number;
+  declare stock: number;
 }
 
 Product.init(

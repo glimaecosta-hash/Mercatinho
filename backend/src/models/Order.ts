@@ -10,9 +10,9 @@ interface OrderAttributes {
 type OrderCreationAttributes = Optional<OrderAttributes, 'id' | 'createdAt'>;
 
 export class Order extends Model<OrderAttributes, OrderCreationAttributes> implements OrderAttributes {
-  public id!: number;
-  public totalInCents!: number;
-  public readonly createdAt!: Date;
+  declare id: number;
+  declare totalInCents: number;
+  declare readonly createdAt: Date;
 }
 
 Order.init(
