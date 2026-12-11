@@ -1,8 +1,8 @@
 'use client';
 
 import React from 'react';
-import { AppBar, Box, Button, Container, Stack, Toolbar, Typography } from '@mui/material';
-import ShoppingBasketOutlinedIcon from '@mui/icons-material/ShoppingBasketOutlined';
+import { AppBar, Badge, Box, Button, Container, Stack, Toolbar, Typography } from '@mui/material';
+import ShoppingCartOutlinedIcon from '@mui/icons-material/ShoppingCartOutlined';
 
 interface HeaderBarProps {
   activeTab: 'products' | 'history';
@@ -38,33 +38,46 @@ export function HeaderBar({
             onClick={() => onChangeTab('products')}
           >
             <Box
+              component="img"
+              src="/images/logo.jpg"
+              alt="Logo Quitanda"
               sx={{
-                width: 34,
-                height: 34,
+                width: 42,
+                height: 42,
                 borderRadius: '50%',
-                backgroundColor: '#1E5B2A',
-                color: '#FFFFFF',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontFamily: 'Georgia, serif',
-                fontWeight: 700,
-                fontSize: '1.1rem',
+                objectFit: 'cover',
+                border: '1.5px solid #DDE8D1',
+                boxShadow: '0 2px 6px rgba(30, 91, 42, 0.12)',
               }}
-            >
-              q
+            />
+            <Box>
+              <Typography
+                variant="h6"
+                sx={{
+                  fontFamily: 'Georgia, serif',
+                  fontWeight: 700,
+                  color: '#1C241E',
+                  letterSpacing: '-0.02em',
+                  lineHeight: 1.05,
+                }}
+              >
+                Quitanda
+              </Typography>
+              <Typography
+                variant="caption"
+                sx={{
+                  color: '#8C6239',
+                  fontSize: '0.66rem',
+                  fontWeight: 600,
+                  letterSpacing: '0.06em',
+                  textTransform: 'uppercase',
+                  display: { xs: 'none', sm: 'block' },
+                  lineHeight: 1.1,
+                }}
+              >
+                Mercadinho Online
+              </Typography>
             </Box>
-            <Typography
-              variant="h6"
-              sx={{
-                fontFamily: 'Georgia, serif',
-                fontWeight: 700,
-                color: '#1C241E',
-                letterSpacing: '-0.02em',
-              }}
-            >
-              Quitanda
-            </Typography>
           </Stack>
 
           {/* Navegação e Botão do Carrinho */}
@@ -99,7 +112,24 @@ export function HeaderBar({
               variant="contained"
               disableElevation
               onClick={onOpenCart}
-              startIcon={<ShoppingBasketOutlinedIcon fontSize="small" />}
+              startIcon={
+                <Badge
+                  badgeContent={totalItemsCount}
+                  color="warning"
+                  sx={{
+                    '& .MuiBadge-badge': {
+                      backgroundColor: '#F3B896',
+                      color: '#1C241E',
+                      fontWeight: 700,
+                      fontSize: '0.68rem',
+                      minWidth: 18,
+                      height: 18,
+                    },
+                  }}
+                >
+                  <ShoppingCartOutlinedIcon fontSize="small" />
+                </Badge>
+              }
               sx={{
                 backgroundColor: '#1E5B2A',
                 '&:hover': { backgroundColor: '#164520' },
@@ -107,10 +137,10 @@ export function HeaderBar({
                 textTransform: 'none',
                 fontWeight: 600,
                 px: 2.5,
-                py: 0.8,
+                py: 0.85,
               }}
             >
-              Carrinho{totalItemsCount > 0 ? ` (${totalItemsCount})` : ''}
+              Carrinho
             </Button>
           </Stack>
         </Toolbar>

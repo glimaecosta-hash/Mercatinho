@@ -27,3 +27,19 @@ export interface Order {
   createdAt: string;
   items: OrderItemResponse[];
 }
+
+export type ShippingMethodId = 'economic' | 'express' | 'pickup';
+export type PaymentMethodId = 'pix' | 'credit' | 'debit' | 'meal_voucher';
+
+export interface CheckoutSummaryMeta {
+  shippingMethod: ShippingMethodId;
+  shippingLabel: string;
+  shippingEta: string;
+  shippingCostInCents: number;
+  cep?: string;
+  paymentMethod: PaymentMethodId;
+  paymentLabel: string;
+  installments?: number;
+  productsSubtotalInCents: number;
+  grandTotalInCents: number;
+}

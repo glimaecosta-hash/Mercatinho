@@ -12,21 +12,25 @@ import {
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
-import { Order } from '../types/market';
+import { CheckoutSummaryMeta, Order } from '../types/market';
 import { formatCurrencyFromCents } from '../utils/currency';
 
 interface CheckoutSuccessModalProps {
   order: Order | null;
+  checkoutMeta: CheckoutSummaryMeta | null;
   onClose: () => void;
   onGoToHistory: () => void;
 }
 
 export function CheckoutSuccessModal({
   order,
+  checkoutMeta,
   onClose,
   onGoToHistory,
 }: CheckoutSuccessModalProps) {
   if (!order) return null;
+
+  const finalTotal = checkoutMeta ? checkoutMeta.grandTotalInCents : order.totalInCents;
 
   return (
     <Dialog
@@ -78,10 +82,83 @@ export function CheckoutSuccessModal({
           Compra confirmada!
         </Typography>
 
-        <Typography variant="body2" sx={{ color: '#5F6660', mb: 3 }}>
-          Pedido #{order.id} · {formatCurrencyFromCents(order.totalInCents)}. O estoque já foi
-          atualizado.
+        <Typography variant="body2" sx={{ color: '#5F6660', mb: 2 }}>
+          Pedido #{order.id} confirmado com sucesso. O estoque já foi atualizado.
         </Typography>
+
+        <Box
+          sx={{
+            textAlign: 'left',
+            backgroundColor: '#F9F7F1',
+            border: '1px solid #EAE6DC',
+            borderRadius: '14px',
+            p: 1.8,
+            mb: 2.5,
+          }}
+        >
+          <Stack spacing={0.7}>
+            <Stack direction="row" justifyContent="space-between">
+              <Typography variant="caption" color="#8D8A82">
+                Produtos
+              </Typography>
+              <Typography variant="caption" fontWeight={700} color="#1C241E">
+                {formatCurrencyFromCents(order.totalInCents)}
+              </Typography>
+            </Stack>
+
+            {checkoutMeta && (
+              <>
+                <Stack direction="row" justifyContent="space-between">
+                  <Typography variant="caption" color="#8D8A82">
+                    Entrega ({checkoutMeta.shippingLabel})
+                  </Typography>
+                  <Typography
+                    variant="caption"
+                    fontWeight={700}
+                    color={checkoutMeta.shippingCostInCents === 0 ? '#1E5B2A' : '#1C241E'}
+                  >
+                    {checkoutMeta.shippingCostInCents === 0
+                      ? 'Grátis'
+                      : formatCurrencyFromCents(checkoutMeta.shippingCostInCents)}
+                  </Typography>
+                </Stack>
+
+                {checkoutMeta.cep && (
+                  <Stack direction="row" justifyContent="space-between">
+                    <Typography variant="caption" color="#8D8A82">
+                      CEP
+                    </Typography>
+                    <Typography variant="caption" fontWeight={600} color="#1C241E">
+                      {checkoutMeta.cep}
+                    </Typography>
+                  </Stack>
+                )}
+
+                <Stack direction="row" justifyContent="space-between">
+                  <Typography variant="caption" color="#8D8A82">
+                    Pagamento
+                  </Typography>
+                  <Typography variant="caption" fontWeight={700} color="#1C241E">
+                    {checkoutMeta.paymentLabel}
+                  </Typography>
+                </Stack>
+              </>
+            )}
+
+            <Stack
+              direction="row"
+              justifyContent="space-between"
+              sx={{ pt: 0.7, borderTop: '1px solid #EAE6DC' }}
+            >
+              <Typography variant="body2" fontWeight={700} color="#1C241E">
+                Total
+              </Typography>
+              <Typography variant="body2" fontWeight={700} color="#1E5B2A">
+                {formatCurrencyFromCents(finalTotal)}
+              </Typography>
+            </Stack>
+          </Stack>
+        </Box>
 
         <Stack spacing={1.2}>
           <Button

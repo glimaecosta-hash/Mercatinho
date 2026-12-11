@@ -28,9 +28,11 @@ export function ProductCard({
   onAddToCart,
 }: ProductCardProps) {
   const [selectedQty, setSelectedQty] = useState<number>(1);
-  const { category, emoji } = getProductVisuals(product.name);
+  const [imgError, setImgError] = useState<boolean>(false);
+  const { category, emoji, image } = getProductVisuals(product.name);
 
   const isOutOfStock = product.stock <= 0;
+  const isLowStock = product.stock > 0 && product.stock <= 3;
   const remainingToAdd = product.stock - quantityInCart;
   const canAdd = !isOutOfStock && remainingToAdd > 0;
 
@@ -65,16 +67,17 @@ export function ProductCard({
         },
       }}
     >
-      {/* Área da ilustração em verde-sálvia claro */}
+      {/* Área da foto real do produto */}
       <Box
         sx={{
           position: 'relative',
-          height: 155,
+          height: 175,
           borderRadius: '14px',
-          backgroundColor: '#DDE8D1',
+          backgroundColor: '#EAECE2',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
+          overflow: 'hidden',
           opacity: isOutOfStock ? 0.65 : 1,
         }}
       >
@@ -86,6 +89,7 @@ export function ProductCard({
               position: 'absolute',
               top: 10,
               left: 10,
+              zIndex: 2,
               backgroundColor: '#7A7E78',
               color: '#FFFFFF',
               fontWeight: 700,
@@ -95,12 +99,59 @@ export function ProductCard({
             }}
           />
         )}
-        <Typography sx={{ fontSize: '3.6rem', lineHeight: 1, userSelect: 'none' }}>
-          {emoji}
-        </Typography>
+
+        {isLowStock && (
+          <Chip
+            label="Últimas unidades"
+            size="small"
+            sx={{
+              position: 'absolute',
+              top: 10,
+              left: 10,
+              zIndex: 2,
+              backgroundColor: '#F3B896',
+              color: '#7A3E1D',
+              fontWeight: 700,
+              fontSize: '0.68rem',
+              height: 22,
+            }}
+          />
+        )}
+
+        {image && !imgError ? (
+          <Box
+            component="img"
+            src={image}
+            alt={product.name}
+            onError={() => setImgError(true)}
+            sx={{
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+              filter: isOutOfStock ? 'grayscale(40%)' : 'none',
+              transition: 'transform 0.25s ease',
+              '&:hover': {
+                transform: isOutOfStock ? 'none' : 'scale(1.04)',
+              },
+            }}
+          />
+        ) : (
+          <Typography sx={{ fontSize: '3.6rem', lineHeight: 1, userSelect: 'none' }}>
+            {emoji}
+          </Typography>
+        )}
       </Box>
 
-      <CardContent sx={{ px: 0.5, pt: 1.8, pb: 0.5, flexGrow: 1, display: 'flex', flexDirection: 'column' }}>
+      <CardContent
+        sx={{
+          px: 0.5,
+          pt: 1.8,
+          pb: 0.5,
+          flexGrow: 1,
+          display: 'flex',
+          flexDirection: 'column',
+        }}
+      >
         <Typography
           variant="caption"
           sx={{
