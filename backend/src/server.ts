@@ -13,6 +13,7 @@ async function startServer() {
 
     app.listen(PORT, () => {
       console.log(`API rodando na porta ${PORT}`);
+      console.log(`Swagger UI disponível em http://localhost:${PORT}/api-docs`);
     });
   } catch (error) {
     console.error('Falha ao iniciar o servidor:', error);
