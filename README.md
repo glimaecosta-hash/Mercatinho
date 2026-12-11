@@ -31,7 +31,8 @@ O **Quitanda (Mercatinho)** nasceu como um desafio técnico full-stack com o obj
   - Badge **"Últimas unidades"** quando o estoque está entre `1` e `3`.
   - Badge **"ESGOTADO"** e desabilitação dos controles de compra quando o estoque chega a `0`.
   - Trava no seletor de quantidade para impedir adicionar mais unidades do que o estoque disponível.
-- **Carrinho completo (`CartDrawer`):**
+- **Carrinho completo (`CartDrawer`) com persistência:**
+  - Carrinho salvo automaticamente no `localStorage` (mantido ao recarregar a página e reconciliado com os preços e estoques atuais vindos da API).
   - Ícone de carrinho com contador (badge) no cabeçalho e opção de limpar todo o carrinho.
   - **Barra de progresso de Frete Grátis** (liberado automaticamente na entrega econômica para compras a partir de R$ 100,00).
   - Miniatura real de cada produto, ajuste rápido de quantidade (`- / +`) respeitando o estoque e remoção individual.
@@ -68,7 +69,17 @@ Algumas escolhas feitas durante o desenvolvimento para garantir confiabilidade:
 4. **Models Sequelize com `declare` no TypeScript (`ES2022`):**
    - Com `"target": "ES2022"` no `tsconfig.json`, `useDefineForClassFields` vem ativo por padrão. Declarar os campos dos models com `declare` (em vez de `public ...!:`) evita que os campos de classe sobrescrevam os getters/setters internos do Sequelize com `undefined`.
 
-5. **`.dockerignore` no backend e frontend:**
+5. **Frete e formas de pagamento no carrinho como camada de UX no frontend:**
+   - Para tornar a experiência do carrinho mais próxima de um mercado real sem alterar o contrato enxuto da API, as opções de entrega (CEP, Econômica, Expressa e Retirada) e pagamento (PIX, Crédito até 3x, Débito e Vale-Alimentação) são simuladas no frontend e exibidas no modal de confirmação.
+   - O **valor oficial do pedido gravado no banco (`orders.totalInCents`)** e exibido no histórico continua sendo calculado 100% no backend a partir dos produtos e quantidades enviadas (`{ items: [{ productId, quantity }] }`), sem nunca confiar em preços enviados pelo cliente.
+
+6. **Persistência do carrinho no `localStorage` com reconciliação:**
+   - O carrinho fica salvo localmente (`quitanda_cart_v1`) para sobreviver ao recarregamento da página. Sempre que o catálogo é carregado da API, os itens salvos são reconciliados automaticamente com o preço e estoque reais do banco (removendo itens esgotados e ajustando quantidades caso o estoque tenha diminuído).
+
+7. **Documentação interativa da API com Swagger (OpenAPI 3.0.3):**
+   - A especificação foi centralizada em `backend/src/docs/swagger.ts` e exposta em `/api-docs` (interface interativa) e `/api-docs.json` (JSON bruto para importação em Postman/Insomnia), documentando todos os endpoints, schemas, regras de negócio e exemplos de sucesso e erro (`200`, `201`, `400`, `404`, `500`).
+
+8. **`.dockerignore` no backend e frontend:**
    - Adicionado em ambos os serviços para não enviar `node_modules/` e `.next/` locais para o contexto do Docker, mantendo os rebuilds rápidos e evitando conflitos de binários entre Windows e Alpine Linux.
 
 ---
@@ -274,20 +285,42 @@ docker compose up --build -d backend
 
 ## Endpoints da API e Swagger
 
-A documentação interativa completa (com schemas, descrições detalhadas e exemplos prontos para executar pelo navegador) fica em **http://localhost:3001/api-docs**.
+A documentação interativa completa (com schemas, descrições das regras de negócio e exemplos prontos para testar no *Try it out*) fica em **http://localhost:3001/api-docs** (e o OpenAPI JSON bruto em **http://localhost:3001/api-docs.json**).
 
-| Método | Rota | Descrição | Respostas |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/health` | Verifica se a API está ativa | `200` |
-| `GET` | `/products` | Lista todos os produtos ordenados por `id ASC` (incluindo esgotados) | `200`, `500` |
-| `GET` | `/orders` | Lista o histórico de pedidos ordenados por `createdAt DESC` com itens e produtos | `200`, `500` |
-| `POST` | `/orders` | Realiza checkout transacional, valida/abate estoque e cria o pedido | `201`, `400`, `404`, `500` |
-| `GET` | `/api-docs` | Interface interativa Swagger UI | `200` |
-| `GET` | `/api-docs.json` | Especificação OpenAPI 3.0.3 em JSON | `200` |
+| Método | Rota | O que recebe | O que devolve | Status HTTP |
+| :--- | :--- | :--- | :--- | :--- |
+| `GET` | `/health` | — | `{ "status": "ok" }` | `200` |
+| `GET` | `/products` | — | Array de produtos ordenados por `id ASC` (`id`, `name`, `priceInCents`, `stock`, `createdAt`, `updatedAt`), incluindo itens com `stock: 0` | `200`, `500` |
+| `GET` | `/orders` | — | Array de pedidos ordenados por `createdAt DESC`, cada um contendo `id`, `totalInCents`, `createdAt` e `items[]` (com `product: { id, name }`) | `200`, `500` |
+| `POST` | `/orders` | `{ "items": [{ "productId": number, "quantity": number }] }` | Pedido criado (`Order` completo com `items` e `product`) após validar/abater estoque em transação atômica, ou `{ "message": "..." }` em caso de erro | `201`, `400`, `404`, `500` |
+| `GET` | `/api-docs` | — | Interface interativa Swagger UI | `200` |
+| `GET` | `/api-docs.json` | — | Especificação OpenAPI 3.0.3 em JSON | `200` |
 
-### Exemplo de Checkout (`POST /orders`)
+### Exemplos de resposta
 
-**Requisição:**
+**`GET /products` (`200 OK`):**
+```json
+[
+  {
+    "id": 1,
+    "name": "Arroz integral 1kg",
+    "priceInCents": 899,
+    "stock": 24,
+    "createdAt": "2026-12-11T00:43:51.459Z",
+    "updatedAt": "2026-12-11T00:43:51.459Z"
+  },
+  {
+    "id": 5,
+    "name": "Queijo minas 500g",
+    "priceInCents": 2490,
+    "stock": 0,
+    "createdAt": "2026-12-11T00:43:51.459Z",
+    "updatedAt": "2026-12-11T00:43:51.459Z"
+  }
+]
+```
+
+**`POST /orders` — Requisição:**
 ```bash
 curl -X POST http://localhost:3001/orders \
   -H "Content-Type: application/json" \
@@ -299,7 +332,7 @@ curl -X POST http://localhost:3001/orders \
   }'
 ```
 
-**Resposta (`201 Created`):**
+**`POST /orders` — Resposta (`201 Created`):**
 ```json
 {
   "id": 1,
@@ -326,6 +359,12 @@ curl -X POST http://localhost:3001/orders \
 }
 ```
 
+**Exemplos de erro no `POST /orders`:**
+- `400 Bad Request` (carrinho vazio): `{ "message": "O carrinho não pode estar vazio." }`
+- `400 Bad Request` (quantidade inválida): `{ "message": "Dados inválidos: cada item deve ter productId e quantidade inteira maior que zero." }`
+- `400 Bad Request` (estoque insuficiente): `{ "message": "Estoque insuficiente para \"Queijo minas 500g\". Disponível: 0, solicitado: 1." }`
+- `404 Not Found` (produto inexistente): `{ "message": "Produto com ID 9999 não encontrado." }`
+
 ---
 
 ## Testes Automatizados
@@ -341,15 +380,52 @@ O backend possui **4 suítes de testes de integração** (7 cenários no total) 
 
 ### Como executar os testes
 
-Com o PostgreSQL rodando (`docker compose up -d db`):
+#### Via Docker (recomendado — não precisa de Node instalado na máquina)
+
+Com os containers rodando (`docker compose up -d`):
 
 ```bash
+docker compose exec backend npm test
+```
+
+#### Localmente (com Node.js 20+ e o banco `db` rodando)
+
+```bash
+docker compose up -d db
 cd backend
+npm install
 npm test
 ```
 
-> **Atenção:** a suíte de testes executa `sequelize.sync({ force: true })` e cria uma massa controlada de 4 produtos no banco configurado. Se quiser restaurar os 12 produtos iniciais da Quitanda para usar no frontend depois de rodar os testes, recrie o volume do banco com:
+> **Atenção:** a suíte de testes executa `sequelize.sync({ force: true })` e cria uma massa controlada de 4 produtos no banco configurado. Depois de rodar os testes, caso queira restaurar os 12 produtos iniciais da Quitanda para navegar no frontend, recrie o volume do banco com:
 > ```bash
 > docker compose down -v
 > docker compose up -d
 > ```
+
+---
+
+## O que ficou faltando ou faria com mais tempo
+
+Para manter o foco em entregar o fluxo principal sólido, testado e sem funcionalidades pela metade, alguns pontos ficaram planejados como próximos passos:
+
+- **Painel administrativo de produtos:** tela simples para cadastrar novos itens, editar preço e repor estoque (com endpoints `POST /products` e `PATCH /products/:id`).
+- **Banco de dados isolado para testes:** separar um banco exclusivo (ex.: `mercatinho_test`) ou subir um container efêmero no script de testes para que `npm test` nunca limpe os dados do ambiente de desenvolvimento.
+- **Migrações versionadas (Sequelize CLI):** trocar o `sequelize.sync()` por migrations versionadas para evoluir o schema com segurança em produção.
+- **Testes automatizados no frontend:** adicionar testes de componentes e fluxo de compra com Jest + React Testing Library (ou E2E com Playwright).
+- **Persistência de frete e pagamento no banco:** salvar a modalidade de entrega, CEP e método de pagamento escolhidos no registro do pedido (`orders`), além de integrar uma consulta real de CEP (ViaCEP) e gerenciamento de estado com Redux Toolkit.
+
+---
+
+## Uso de IA no Desenvolvimento
+
+Utilizei assistente de IA como ferramenta de apoio ao longo do desenvolvimento — principalmente para acelerar boilerplate, diagnosticar problemas de ambiente e refinar a interface — sempre revisando e validando cada parte gerada:
+
+- **Onde foi utilizada:**
+  - Diagnóstico de erros de configuração do TypeScript/Jest (`tsconfig.json`, `typeRoots`/`types`) e do *shadowing* de campos nos models do Sequelize com `target: ES2022` (corrigido com `declare`).
+  - Apoio na montagem da especificação OpenAPI 3.0.3 do Swagger (`backend/src/docs/swagger.ts`), na evolução do carrinho (`CartDrawer.tsx`) com frete e formas de pagamento, e na revisão do `README.md`.
+  - Criação da logo da Quitanda e de parte das fotos de produto em `frontend/public/images/`.
+- **Como o código foi conferido:**
+  - **Testes automatizados reais:** execução das 4 suítes Jest + Supertest contra o PostgreSQL (incluindo o teste de concorrência com `Promise.all` para confirmar que o lock `FOR UPDATE` impede estoque negativo).
+  - **Verificação estática:** `npx tsc --noEmit` tanto no backend quanto no frontend (0 erros em modo `strict`).
+  - **Validação fim a fim no Docker:** rebuild completo com `docker compose up --build`, conferência dos logs dos containers, testes das rotas via Swagger UI (`/api-docs`) e navegação completa na interface em `http://localhost:3000` (compra, atualização de estoque, rollback em produto sem estoque, recarregamento do carrinho e histórico).

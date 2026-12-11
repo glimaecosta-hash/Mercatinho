@@ -61,6 +61,7 @@ router.post('/', async (req, res) => {
   }
 
   const transaction = await sequelize.transaction();
+  let committed = false;
 
   try {
     let totalInCents = 0;
@@ -125,6 +126,7 @@ router.post('/', async (req, res) => {
     }
 
     await transaction.commit();
+    committed = true;
 
     const createdOrder = await Order.findByPk(order.id, {
       include: [
@@ -138,7 +140,9 @@ router.post('/', async (req, res) => {
 
     return res.status(201).json(createdOrder);
   } catch (error) {
-    await transaction.rollback();
+    if (!committed) {
+      await transaction.rollback();
+    }
     console.error('Erro ao finalizar compra:', error);
     return res.status(500).json({ message: 'Erro interno ao processar a compra.' });
   }

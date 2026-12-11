@@ -23,12 +23,14 @@ import { OrderHistory } from '../components/OrderHistory';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
 const ITEMS_PER_PAGE = 8;
+const CART_STORAGE_KEY = 'quitanda_cart_v1';
 
 export default function HomePage() {
   const [activeTab, setActiveTab] = useState<'products' | 'history'>('products');
   const [products, setProducts] = useState<Product[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [cart, setCart] = useState<CartItem[]>([]);
+  const [cartHydrated, setCartHydrated] = useState<boolean>(false);
   const [cartOpen, setCartOpen] = useState<boolean>(false);
   const [search, setSearch] = useState<string>('');
   const [currentPage, setCurrentPage] = useState<number>(1);
@@ -43,6 +45,19 @@ export default function HomePage() {
       if (!res.ok) throw new Error('Falha ao carregar produtos');
       const data: Product[] = await res.json();
       setProducts(data);
+      // Reconcilia itens salvos no carrinho com preços e estoques atuais do banco
+      setCart((prev) =>
+        prev
+          .map((item) => {
+            const fresh = data.find((p) => p.id === item.product.id);
+            if (!fresh || fresh.stock <= 0) return null;
+            return {
+              product: fresh,
+              quantity: Math.min(item.quantity, fresh.stock),
+            };
+          })
+          .filter((item): item is CartItem => item !== null)
+      );
     } catch {
       setErrorMessage('Não foi possível carregar os produtos do servidor.');
     }
@@ -58,6 +73,40 @@ export default function HomePage() {
       // Silencioso na carga inicial
     }
   }, []);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(CART_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved) as CartItem[];
+        if (Array.isArray(parsed)) {
+          setCart(
+            parsed.filter(
+              (item) =>
+                item &&
+                item.product &&
+                typeof item.product.id === 'number' &&
+                typeof item.quantity === 'number' &&
+                item.quantity > 0
+            )
+          );
+        }
+      }
+    } catch {
+      // Ignora erro de leitura do localStorage
+    } finally {
+      setCartHydrated(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!cartHydrated) return;
+    try {
+      window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
+    } catch {
+      // Ignora erro de escrita no localStorage
+    }
+  }, [cart, cartHydrated]);
 
   useEffect(() => {
     fetchProducts();
